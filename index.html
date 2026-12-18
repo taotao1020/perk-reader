@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 优惠帖速读 · Perk Reader</title>
+<style>
+  :root{--bg:#faf9f5;--card:#fff;--ink:#141413;--muted:#6b675f;--accent:#cc785c;--accent-soft:#f6e8e2;--line:#e7e2d9;--warn-soft:#fdf3e0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:48px 20px 72px}
+  h1{font-size:30px;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 24px}.sub b{color:var(--ink)}
+  textarea,input[type=password]{width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit}
+  textarea{min-height:170px;resize:vertical}
+  textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 0}
+  button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 18px}
+  button:hover{border-color:var(--accent)}
+  #go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:11px 30px}
+  #go:disabled{opacity:.55;cursor:wait}
+  .samples{color:var(--muted);font-size:14px}.samples button{font-size:14px;padding:6px 14px}
+  details{margin:22px 0 0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px}
+  summary{cursor:pointer;font-weight:600}
+  details p{color:var(--muted);font-size:14px;margin:10px 0}
+  #status{color:var(--muted);margin:18px 2px 0;min-height:1.5em}
+  #status.error{color:#b3261e}
+  #result{display:none;margin-top:10px}
+  .summary{background:var(--accent-soft);border-radius:14px;padding:16px 20px;font-size:18px;font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+  .card.wide{grid-column:1/-1}.card.warn{background:var(--warn-soft);border-color:#ecd9ae}
+  .card h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+  .card p,.card ol{margin:0}.card ol{padding-left:1.3em}
+  .unknown{color:var(--muted)}
+  blockquote{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--line);color:var(--muted);font-size:14px;background:var(--bg);border-radius:0 8px 8px 0}
+  blockquote::before{content:"原文：";font-weight:600}
+  footer{margin-top:40px;color:var(--muted);font-size:14px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <h1>AI 优惠帖速读</h1>
+  <p class="sub">粘贴活动原文，一眼看清<b>给什么、谁能领、怎么领、到哪天、要不要绑卡</b>。
+  原文没写的，就写「未说明」，不替它猜。每条结论都附原文摘录，方便核对。</p>
+
+  <textarea id="text" placeholder="把优惠帖 / 活动公告原文粘贴到这里…"></textarea>
+  <div class="row">
+    <button id="go">分析</button>
+    <span class="samples">没帖子？点样例直接看演示结果：
+      <button data-sample="0">黑客松福利</button>
+      <button data-sample="1">没写截止日</button>
+      <button data-sample="2">要绑卡续费</button>
+    </span>
+  </div>
+  <p id="status"></p>
+
+  <section id="result">
+    <div class="summary" id="summary"></div>
+    <div class="grid">
+      <div class="card"><h2>活动福利</h2><p id="benefit"></p><blockquote id="ev-benefit"></blockquote></div>
+      <div class="card"><h2>参加门槛</h2><p id="eligibility"></p><blockquote id="ev-eligibility"></blockquote></div>
+      <div class="card wide"><h2>领取步骤</h2><ol id="steps"></ol><blockquote id="ev-steps"></blockquote></div>
+      <div class="card"><h2>截止时间</h2><p id="deadline"></p><blockquote id="ev-deadline"></blockquote></div>
+      <div class="card warn"><h2>绑卡 / 续费条件</h2><p id="card_or_renewal"></p><blockquote id="ev-card_or_renewal"></blockquote></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>分析自己的帖子：填你自己的 Gemini API key（BYOK）</summary>
+    <p>这是纯静态页面，没有服务器。分析你粘贴的帖子时，浏览器会用你填的 key 直连 Google Gemini API。
+    key 只存在你这台设备的浏览器本地（localStorage），不会发给本站作者，也不会上传到任何其他地方。
+    没有 key 的话，点上面的样例也能看到完整演示效果。免费 key 可在
+    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 申请。</p>
+    <input type="password" id="apikey" placeholder="粘贴你的 Gemini API key" autocomplete="off">
+    <div class="row"><button id="savekey">保存到本机浏览器</button><button id="clearkey">清除</button>
+    <span class="samples" id="keystate"></span></div>
+  </details>
+
+  <footer>Perk Reader · Built for Merry Shipmas 2026 · 只读原文，不爬虫、不登录、不存你的帖子。</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+
+const SAMPLES = [
+ {text:"本周末开赛，免费报名，个人或两人组队均可参加。所有完成提交的参赛者可获得 100 美元 API 积分，积分在结果公布后 7 天内发放到报名邮箱。报名方式：在活动页填写邮箱并选择一个赛道，提交作品时附上公开链接。作品提交截止 12 月 20 日 15:59（北京时间）。无需绑卡，积分不可兑换现金。",
+  result:{summary:"免费线上黑客松，完成提交的参赛者人人可得 100 美元 API 积分。",
+   benefit:"完成提交的参赛者可获得 100 美元 API 积分，积分在结果公布后 7 天内发放到报名邮箱；积分不可兑换现金。",
+   eligibility:"免费报名，个人或两人组队均可参加。",
+   steps:["在活动页填写邮箱并选择一个赛道报名","提交作品时附上公开链接","等结果公布后 7 天内，积分发放到报名邮箱"],
+   deadline:"作品提交截止 12 月 20 日 15:59（北京时间）",
+   card_or_renewal:"无需绑卡。",
+   evidence:{benefit:"所有完成提交的参赛者可获得 100 美元 API 积分，积分在结果公布后 7 天内发放到报名邮箱",
+    eligibility:"免费报名，个人或两人组队均可参加",
+    steps:"报名方式：在活动页填写邮箱并选择一个赛道，提交作品时附上公开链接",
+    deadline:"作品提交截止 12 月 20 日 15:59（北京时间）",
+    card_or_renewal:"无需绑卡，积分不可兑换现金"}}},
+ {text:"新用户专享：注册即送 30 天高级会员，包含全部模板和 5GB 云空间。老用户邀请一位新用户注册，双方各得 7 天会员。在 App 内「我的-会员中心」点击领取即可，每人限领一次。主办方保留调整规则的权利。",
+  result:{summary:"新用户注册送 30 天高级会员，老用户邀请新用户双方各得 7 天会员。",
+   benefit:"新用户注册即送 30 天高级会员，包含全部模板和 5GB 云空间；老用户邀请一位新用户注册，双方各得 7 天会员。",
+   eligibility:"新用户专享；老用户需邀请一位新用户注册；每人限领一次。",
+   steps:["注册账号（老用户则邀请一位新用户注册）","在 App 内「我的-会员中心」点击领取"],
+   deadline:"未说明",
+   card_or_renewal:"未说明",
+   evidence:{benefit:"注册即送 30 天高级会员，包含全部模板和 5GB 云空间",
+    eligibility:"新用户专享",
+    steps:"在 App 内「我的-会员中心」点击领取即可，每人限领一次",
+    deadline:"",card_or_renewal:""}}},
+ {text:"限时免费试用 Pro 版 1 个月！新用户在官网点击「开始试用」，绑定信用卡后即可开通，试用期内全部功能免费。试用结束将自动按每月 12.99 美元续费，可随时在设置中取消，取消后可用至当期结束。活动截止 2026 年 12 月 31 日，仅限首次订阅用户。",
+  result:{summary:"新用户可免费试用 Pro 版 1 个月，但要绑信用卡，试用结束自动续费。",
+   benefit:"免费试用 Pro 版 1 个月，试用期内全部功能免费。",
+   eligibility:"仅限首次订阅的新用户。",
+   steps:["在官网点击「开始试用」","绑定信用卡后开通试用"],
+   deadline:"活动截止 2026 年 12 月 31 日",
+   card_or_renewal:"需要绑定信用卡；试用结束将自动按每月 12.99 美元续费，可随时在设置中取消，取消后可用至当期结束。",
+   evidence:{benefit:"限时免费试用 Pro 版 1 个月",
+    eligibility:"仅限首次订阅用户",
+    steps:"新用户在官网点击「开始试用」，绑定信用卡后即可开通",
+    deadline:"活动截止 2026 年 12 月 31 日",
+    card_or_renewal:"试用结束将自动按每月 12.99 美元续费，可随时在设置中取消，取消后可用至当期结束"}}}
+];
+
+function setField(id, value){
+  const el = $(id);
+  el.textContent = value || "未说明";
+  el.classList.toggle("unknown", (value || "未说明") === "未说明");
+}
+function setEvidence(id, value){
+  const el = $(id);
+  el.textContent = value || "";
+  el.style.display = value ? "" : "none";
+}
+function render(data){
+  $("summary").textContent = data.summary || "未说明";
+  for (const f of ["benefit","eligibility","deadline","card_or_renewal"]){
+    setField(f, data[f]);
+    setEvidence("ev-" + f, data.evidence && data.evidence[f]);
+  }
+  const steps = $("steps");
+  steps.innerHTML = "";
+  (data.steps && data.steps.length ? data.steps : ["未说明"]).forEach(s => {
+    const li = document.createElement("li");
+    li.textContent = s;
+    if (s === "未说明") li.className = "unknown";
+    steps.appendChild(li);
+  });
+  setEvidence("ev-steps", data.evidence && data.evidence.steps);
+  $("result").style.display = "block";
+}
+
+document.querySelectorAll("[data-sample]").forEach(btn => {
+  btn.onclick = () => {
+    const s = SAMPLES[+btn.dataset.sample];
+    $("text").value = s.text;
+    render(s.result);
+    $("status").className = "";
+    $("status").textContent = "这是样例的演示结果。每条结论下面都附了原文摘录，方便你核对。";
+  };
+});
+
+function refreshKeyState(){
+  $("keystate").textContent = localStorage.getItem("perkReaderGeminiKey") ? "已保存 key，可分析自己的帖子。" : "还没保存 key。";
+}
+$("savekey").onclick = () => {
+  const k = $("apikey").value.trim();
+  if (k) localStorage.setItem("perkReaderGeminiKey", k);
+  $("apikey").value = "";
+  refreshKeyState();
+};
+$("clearkey").onclick = () => { localStorage.removeItem("perkReaderGeminiKey"); refreshKeyState(); };
+refreshKeyState();
+
+const PROMPT = `你是一个「优惠帖速读」助手。用户粘贴了一段活动/福利帖原文。
+只根据原文提取信息，禁止猜测、禁止补充原文没有的内容。
+原文没写清的字段，一律填「未说明」。
+输出一个 JSON 对象，字段：summary（一句话说清这是什么活动）、benefit（活动福利）、eligibility（参加门槛）、steps（领取步骤数组，原文没写则为 ["未说明"]）、deadline（截止时间）、card_or_renewal（绑卡/续费条件）、evidence（对象，含 benefit/eligibility/steps/deadline/card_or_renewal 五个字段，各为支撑该结论的原文逐字摘录；未说明时为空字符串）。
+摘录必须是原文中连续的一段、逐字引用，不得改写。只输出 JSON，不要输出其他文字。
+原文如下：
+---
+`;
+
+$("go").onclick = async () => {
+  const text = $("text").value.trim();
+  const status = $("status");
+  status.className = "";
+  if (!text){ status.textContent = "先粘贴活动原文，或者点一个样例看演示。"; return; }
+  const demo = SAMPLES.find(s => s.text === text);
+  if (demo){ render(demo.result); status.textContent = "这是样例的演示结果。"; return; }
+  const key = localStorage.getItem("perkReaderGeminiKey");
+  if (!key){
+    status.className = "error";
+    status.textContent = "分析自己的帖子需要你自己的 Gemini API key：在页面下方展开 BYOK 一栏填入保存即可；或者先点样例看演示。";
+    document.querySelector("details").open = true;
+    return;
+  }
+  if (text.length > 8000){ status.className = "error"; status.textContent = "原文太长，最多 8000 字。"; return; }
+  $("go").disabled = true;
+  status.textContent = "分析中…";
+  try {
+    const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+      body: JSON.stringify({
+        contents: [{parts: [{text: PROMPT + text + "\n---"}]}],
+        generationConfig: {temperature: 0.1, responseMimeType: "application/json"}
+      })
+    });
+    if (!resp.ok) throw new Error("模型服务返回 " + resp.status + "，检查 key 是否有效，或稍后再试。");
+    const data = await resp.json();
+    const out = JSON.parse(data.candidates[0].content.parts[0].text);
+    render(out);
+    status.textContent = "好了。每条结论下面都附了原文摘录，方便你核对。";
+  } catch (e) {
+    status.className = "error";
+    status.textContent = e.message || "分析失败，稍后再试。";
+  } finally {
+    $("go").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
